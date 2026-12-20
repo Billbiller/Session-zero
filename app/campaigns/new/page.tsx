@@ -13,10 +13,14 @@ import {
   CONTENT_WARNING_TAG_LABELS,
   PLATFORM_TAGS,
   PLATFORM_TAG_LABELS,
+  RULES_STRICTNESS_LEVELS,
+  RULES_STRICTNESS_LABELS,
   SAFETY_TOOL_TAGS,
   SAFETY_TOOL_TAG_LABELS,
   SESSION_FORMATS,
   SESSION_FORMAT_LABELS,
+  VISUAL_STYLES,
+  VISUAL_STYLE_LABELS,
   type CampaignContentWarningTag,
   type CampaignPlatformTag,
   type CampaignSafetyToolTag,
@@ -24,7 +28,9 @@ import {
   type CampaignStructure,
   type CampaignToneTag,
   type GameplayPillar,
+  type RulesStrictness,
   type SessionFormat,
+  type VisualStyle,
 } from "@/lib/types";
 import GameplayFocusRanker from "@/components/GameplayFocusRanker";
 
@@ -40,6 +46,8 @@ export default function NewCampaignPage() {
   const [toneTags, setToneTags] = useState<CampaignToneTag[]>([]);
   const [settingTags, setSettingTags] = useState<CampaignSettingTag[]>([]);
   const [structure, setStructure] = useState<CampaignStructure | "">("");
+  const [rulesStrictness, setRulesStrictness] = useState<RulesStrictness | "">("");
+  const [visualStyle, setVisualStyle] = useState<VisualStyle | "">("");
   const [gameplayFocus, setGameplayFocus] = useState<GameplayPillar[]>([]);
   const [contentWarningTags, setContentWarningTags] = useState<CampaignContentWarningTag[]>([]);
   const [safetyToolTags, setSafetyToolTags] = useState<CampaignSafetyToolTag[]>([]);
@@ -97,6 +105,8 @@ export default function NewCampaignPage() {
         toneTags,
         settingTags,
         structure: structure || undefined,
+        rulesStrictness: rulesStrictness || undefined,
+        visualStyle: visualStyle || undefined,
         gameplayFocus,
         contentWarningTags,
         safetyToolTags,
@@ -250,6 +260,36 @@ export default function NewCampaignPage() {
             {CAMPAIGN_STRUCTURES.map((s) => (
               <option key={s} value={s}>
                 {CAMPAIGN_STRUCTURE_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Rules strictness
+          <select
+            value={rulesStrictness}
+            onChange={(e) => setRulesStrictness(e.target.value as RulesStrictness | "")}
+            className="w-fit rounded border border-black/20 px-3 py-2 dark:border-white/20 dark:bg-transparent"
+          >
+            <option value="">Not set</option>
+            {RULES_STRICTNESS_LEVELS.map((s) => (
+              <option key={s} value={s}>
+                {RULES_STRICTNESS_LABELS[s]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Visual style
+          <select
+            value={visualStyle}
+            onChange={(e) => setVisualStyle(e.target.value as VisualStyle | "")}
+            className="w-fit rounded border border-black/20 px-3 py-2 dark:border-white/20 dark:bg-transparent"
+          >
+            <option value="">Not set</option>
+            {VISUAL_STYLES.map((s) => (
+              <option key={s} value={s}>
+                {VISUAL_STYLE_LABELS[s]}
               </option>
             ))}
           </select>

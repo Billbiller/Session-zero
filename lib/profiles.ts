@@ -6,7 +6,9 @@ import {
   CAMPAIGN_TONE_TAGS,
   DANGER_LEVELS,
   GAMEPLAY_PILLARS,
+  RULES_STRICTNESS_LEVELS,
   SESSION_FORMAT_PREFERENCES,
+  VISUAL_STYLES,
   type Campaign,
   type CampaignSettingTag,
   type CampaignStructure,
@@ -14,7 +16,9 @@ import {
   type DangerLevel,
   type GameplayFocusRanking,
   type Profile,
+  type RulesStrictness,
   type SessionFormatPreference,
+  type VisualStyle,
 } from "./types";
 
 export class ProfileError extends Error {}
@@ -49,6 +53,17 @@ function isKnownSettingTag(value: string): value is CampaignSettingTag {
 
 function isKnownStructure(value: string): value is CampaignStructure {
   return (CAMPAIGN_STRUCTURES as readonly string[]).includes(value);
+}
+
+/** Backlog #74: same local-copy validator convention as isKnownStructure
+ * above (see this file's own comment on why per-file validators are
+ * preferred over cross-file re-use), for the two new game-style axes. */
+function isKnownRulesStrictness(value: string): value is RulesStrictness {
+  return (RULES_STRICTNESS_LEVELS as readonly string[]).includes(value);
+}
+
+function isKnownVisualStyle(value: string): value is VisualStyle {
+  return (VISUAL_STYLES as readonly string[]).includes(value);
 }
 
 function isKnownDangerLevel(value: string): value is DangerLevel {
@@ -112,6 +127,8 @@ function defaultProfile(userId: string): Profile {
     setting_tags: [],
     gameplay_focus_preference: [],
     structure_preference: null,
+    rules_strictness_preference: null,
+    visual_style_preference: null,
     danger_level_preference: null,
     updated_at: null,
   };
@@ -183,6 +200,13 @@ export function upsertProfile(
      * set it -- same three-state convention as sessionFormatPreference
      * above. */
     structurePreference?: CampaignStructure | null;
+    /** undefined = leave unchanged; null = clear; a RulesStrictness = set
+     * it -- same three-state convention as structurePreference above. */
+    rulesStrictnessPreference?: RulesStrictness | null;
+    /** undefined = leave unchanged; null = clear; a VisualStyle = set it
+     * -- same three-state convention as structurePreference/
+     * rulesStrictnessPreference above. */
+    visualStylePreference?: VisualStyle | null;
     dangerLevelPreference?: DangerLevel | null;
   }
 ): Profile {
@@ -223,6 +247,20 @@ export function upsertProfile(
     throw new ProfileError("Not a recognized campaign structure.");
   }
   if (
+    input.rulesStrictnessPreference !== undefined &&
+    input.rulesStrictnessPreference !== null &&
+    !isKnownRulesStrictness(input.rulesStrictnessPreference)
+  ) {
+    throw new ProfileError("Not a recognized rules-strictness level.");
+  }
+  if (
+    input.visualStylePreference !== undefined &&
+    input.visualStylePreference !== null &&
+    !isKnownVisualStyle(input.visualStylePreference)
+  ) {
+    throw new ProfileError("Not a recognized visual style.");
+  }
+  if (
     input.dangerLevelPreference !== undefined &&
     input.dangerLevelPreference !== null &&
     !isKnownDangerLevel(input.dangerLevelPreference)
@@ -237,6 +275,14 @@ export function upsertProfile(
     input.structurePreference !== undefined
       ? input.structurePreference
       : current.structure_preference;
+  const rulesStrictnessPreference =
+    input.rulesStrictnessPreference !== undefined
+      ? input.rulesStrictnessPreference
+      : current.rules_strictness_preference;
+  const visualStylePreference =
+    input.visualStylePreference !== undefined
+      ? input.visualStylePreference
+      : current.visual_style_preference;
   const dangerLevelPreference =
     input.dangerLevelPreference !== undefined
       ? input.dangerLevelPreference
@@ -261,8 +307,8 @@ export function upsertProfile(
 
   const updated_at = new Date().toISOString();
   db.prepare(
-    `INSERT INTO profiles (user_id, bio, preferred_systems, availability, location, new_to_tabletop, session_format_preference, tone_tags, setting_tags, gameplay_focus_preference, structure_preference, danger_level_preference, updated_at)
-     VALUES (@user_id, @bio, @preferred_systems, @availability, @location, @new_to_tabletop, @session_format_preference, @tone_tags, @setting_tags, @gameplay_focus_preference, @structure_preference, @danger_level_preference, @updated_at)
+    `INSERT INTO profiles (user_id, bio, preferred_systems, availability, location, new_to_tabletop, session_format_preference, tone_tags, setting_tags, gameplay_focus_preference, structure_preference, rules_strictness_preference, visual_style_preference, danger_level_preference, updated_at)
+     VALUES (@user_id, @bio, @preferred_systems, @availability, @location, @new_to_tabletop, @session_format_preference, @tone_tags, @setting_tags, @gameplay_focus_preference, @structure_preference, @rules_strictness_preference, @visual_style_preference, @danger_level_preference, @updated_at)
      ON CONFLICT (user_id) DO UPDATE SET
        bio = excluded.bio,
        preferred_systems = excluded.preferred_systems,
@@ -274,6 +320,8 @@ export function upsertProfile(
        setting_tags = excluded.setting_tags,
        gameplay_focus_preference = excluded.gameplay_focus_preference,
        structure_preference = excluded.structure_preference,
+       rules_strictness_preference = excluded.rules_strictness_preference,
+       visual_style_preference = excluded.visual_style_preference,
        danger_level_preference = excluded.danger_level_preference,
        updated_at = excluded.updated_at`
   ).run({
@@ -288,6 +336,8 @@ export function upsertProfile(
     setting_tags: JSON.stringify(settingTags),
     gameplay_focus_preference: JSON.stringify(gameplayFocusPreference),
     structure_preference: structurePreference,
+    rules_strictness_preference: rulesStrictnessPreference,
+    visual_style_preference: visualStylePreference,
     danger_level_preference: dangerLevelPreference,
     updated_at,
   });

@@ -9,8 +9,10 @@ import {
   CONTENT_WARNING_TAGS,
   GAMEPLAY_PILLARS,
   PLATFORM_TAGS,
+  RULES_STRICTNESS_LEVELS,
   SAFETY_TOOL_TAGS,
   SESSION_FORMATS,
+  VISUAL_STYLES,
   type SessionFormat,
 } from "@/lib/types";
 
@@ -64,6 +66,8 @@ const createSchema = z.object({
   settingTags: z.array(z.enum(CAMPAIGN_SETTING_TAGS)).max(3).optional(),
   gameplayFocus: z.array(z.enum(GAMEPLAY_PILLARS)).max(3).optional(),
   structure: z.enum(CAMPAIGN_STRUCTURES).optional(),
+  rulesStrictness: z.enum(RULES_STRICTNESS_LEVELS).optional(),
+  visualStyle: z.enum(VISUAL_STYLES).optional(),
   contentWarningTags: z.array(z.enum(CONTENT_WARNING_TAGS)).max(CONTENT_WARNING_TAGS.length).optional(),
   safetyToolTags: z.array(z.enum(SAFETY_TOOL_TAGS)).max(SAFETY_TOOL_TAGS.length).optional(),
   platformTags: z.array(z.enum(PLATFORM_TAGS)).max(PLATFORM_TAGS.length).optional(),

@@ -15,10 +15,14 @@ import {
   DANGER_LEVEL_LABELS,
   PLATFORM_TAGS,
   PLATFORM_TAG_LABELS,
+  RULES_STRICTNESS_LEVELS,
+  RULES_STRICTNESS_LABELS,
   SAFETY_TOOL_TAGS,
   SAFETY_TOOL_TAG_LABELS,
   SESSION_FORMATS,
   SESSION_FORMAT_LABELS,
+  VISUAL_STYLES,
+  VISUAL_STYLE_LABELS,
   type Campaign,
   type CampaignContentWarningTag,
   type CampaignPlatformTag,
@@ -28,7 +32,9 @@ import {
   type CampaignToneTag,
   type DangerLevel,
   type GameplayPillar,
+  type RulesStrictness,
   type SessionFormat,
+  type VisualStyle,
 } from "@/lib/types";
 import Section from "@/components/Section";
 import GameplayFocusRanker from "@/components/GameplayFocusRanker";
@@ -49,6 +55,10 @@ export default function DmControls({ campaign }: { campaign: Campaign }) {
   const [toneTags, setToneTags] = useState<CampaignToneTag[]>(campaign.tone_tags);
   const [settingTags, setSettingTags] = useState<CampaignSettingTag[]>(campaign.setting_tags);
   const [structure, setStructure] = useState<CampaignStructure | "">(campaign.structure ?? "");
+  const [rulesStrictness, setRulesStrictness] = useState<RulesStrictness | "">(
+    campaign.rules_strictness ?? ""
+  );
+  const [visualStyle, setVisualStyle] = useState<VisualStyle | "">(campaign.visual_style ?? "");
   const [gameplayFocus, setGameplayFocus] = useState<GameplayPillar[]>(campaign.gameplay_focus);
   const [contentWarningTags, setContentWarningTags] = useState<CampaignContentWarningTag[]>(
     campaign.content_warning_tags
@@ -113,6 +123,8 @@ export default function DmControls({ campaign }: { campaign: Campaign }) {
         toneTags,
         settingTags,
         structure: structure === "" ? null : structure,
+        rulesStrictness: rulesStrictness === "" ? null : rulesStrictness,
+        visualStyle: visualStyle === "" ? null : visualStyle,
         gameplayFocus,
         contentWarningTags,
         safetyToolTags,
@@ -359,6 +371,36 @@ export default function DmControls({ campaign }: { campaign: Campaign }) {
               {CAMPAIGN_STRUCTURES.map((s) => (
                 <option key={s} value={s}>
                   {CAMPAIGN_STRUCTURE_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            Rules strictness
+            <select
+              value={rulesStrictness}
+              onChange={(e) => setRulesStrictness(e.target.value as RulesStrictness | "")}
+              className="w-fit rounded border border-black/20 px-3 py-1.5 dark:border-white/20 dark:bg-transparent"
+            >
+              <option value="">Not set</option>
+              {RULES_STRICTNESS_LEVELS.map((s) => (
+                <option key={s} value={s}>
+                  {RULES_STRICTNESS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            Visual style
+            <select
+              value={visualStyle}
+              onChange={(e) => setVisualStyle(e.target.value as VisualStyle | "")}
+              className="w-fit rounded border border-black/20 px-3 py-1.5 dark:border-white/20 dark:bg-transparent"
+            >
+              <option value="">Not set</option>
+              {VISUAL_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {VISUAL_STYLE_LABELS[s]}
                 </option>
               ))}
             </select>

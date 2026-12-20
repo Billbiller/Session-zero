@@ -14,7 +14,9 @@ import {
   CAMPAIGN_TONE_TAGS,
   DANGER_LEVELS,
   GAMEPLAY_PILLARS,
+  RULES_STRICTNESS_LEVELS,
   SESSION_FORMAT_PREFERENCES,
+  VISUAL_STYLES,
 } from "@/lib/types";
 import { requireUser, errorResponse } from "@/lib/apiHelpers";
 
@@ -56,6 +58,8 @@ const bodySchema = z.object({
   settingTags: z.array(z.enum(CAMPAIGN_SETTING_TAGS)).max(3).optional(),
   gameplayFocusPreference: z.array(z.enum(GAMEPLAY_PILLARS)).max(3).optional(),
   structurePreference: z.enum(CAMPAIGN_STRUCTURES).nullable().optional(),
+  rulesStrictnessPreference: z.enum(RULES_STRICTNESS_LEVELS).nullable().optional(),
+  visualStylePreference: z.enum(VISUAL_STYLES).nullable().optional(),
   dangerLevelPreference: z.enum(DANGER_LEVELS).nullable().optional(),
   // Full-replace list of weekly availability cells (backlog #27 phase 1;
   // hour granularity added by backlog #57). Omitted entirely leaves the

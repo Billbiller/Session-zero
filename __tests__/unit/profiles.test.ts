@@ -303,6 +303,59 @@ describe("profiles", () => {
     expect(cleared.danger_level_preference).toBeNull();
   });
 
+  it("defaults rules_strictness_preference/visual_style_preference to null for a brand-new profile", () => {
+    const user = signUp("Pref Style Default", "profile9-style-default@example.com", "testpassword123");
+    const profile = getProfile(user.id);
+    expect(profile.rules_strictness_preference).toBeNull();
+    expect(profile.visual_style_preference).toBeNull();
+  });
+
+  it("rejects an unrecognized rules-strictness or visual-style preference", () => {
+    const user = signUp("Pref Style Reject", "profile9-style-reject@example.com", "testpassword123");
+    expect(() =>
+      // @ts-expect-error deliberately invalid for this test
+      upsertProfile(user.id, { rulesStrictnessPreference: "not-a-real-level" })
+    ).toThrow(ProfileError);
+    expect(() =>
+      // @ts-expect-error deliberately invalid for this test
+      upsertProfile(user.id, { visualStylePreference: "not-a-real-style" })
+    ).toThrow(ProfileError);
+  });
+
+  it("lets rules_strictness_preference and visual_style_preference be set, changed, and cleared", () => {
+    const user = signUp("Pref Style Enum", "profile9-style-enum@example.com", "testpassword123");
+    const set = upsertProfile(user.id, {
+      rulesStrictnessPreference: "rule-of-cool",
+      visualStylePreference: "maps-and-tokens",
+    });
+    expect(set.rules_strictness_preference).toBe("rule-of-cool");
+    expect(set.visual_style_preference).toBe("maps-and-tokens");
+
+    const changed = upsertProfile(user.id, {
+      rulesStrictnessPreference: "rules-as-written",
+      visualStylePreference: "theater-of-mind",
+    });
+    expect(changed.rules_strictness_preference).toBe("rules-as-written");
+    expect(changed.visual_style_preference).toBe("theater-of-mind");
+
+    const cleared = upsertProfile(user.id, {
+      rulesStrictnessPreference: null,
+      visualStylePreference: null,
+    });
+    expect(cleared.rules_strictness_preference).toBeNull();
+    expect(cleared.visual_style_preference).toBeNull();
+  });
+
+  it("round-trips rules_strictness_preference and visual_style_preference through a fresh read", () => {
+    const user = signUp("Pref Style Roundtrip", "profile9-style-roundtrip@example.com", "testpassword123");
+    const saved = upsertProfile(user.id, {
+      rulesStrictnessPreference: "rule-of-cool",
+      visualStylePreference: "theater-of-mind",
+    });
+    const reread = getProfile(user.id);
+    expect(reread).toEqual(saved);
+  });
+
   it("accepts an empty gameplay_focus_preference but rejects a partial ranking", () => {
     const user = signUp("Pref Focus", "profile9-focus@example.com", "testpassword123");
     const empty = upsertProfile(user.id, { gameplayFocusPreference: [] });

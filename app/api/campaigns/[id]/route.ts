@@ -14,8 +14,10 @@ import {
   DANGER_LEVELS,
   GAMEPLAY_PILLARS,
   PLATFORM_TAGS,
+  RULES_STRICTNESS_LEVELS,
   SAFETY_TOOL_TAGS,
   SESSION_FORMATS,
+  VISUAL_STYLES,
   type Membership,
 } from "@/lib/types";
 
@@ -75,6 +77,9 @@ const updateSchema = z.object({
   gameplayFocus: z.array(z.enum(GAMEPLAY_PILLARS)).max(3).optional(),
   // undefined = leave unchanged; null = clear; a recognized structure = set it.
   structure: z.enum(CAMPAIGN_STRUCTURES).nullable().optional(),
+  // undefined = leave unchanged; null = clear; a recognized value = set it.
+  rulesStrictness: z.enum(RULES_STRICTNESS_LEVELS).nullable().optional(),
+  visualStyle: z.enum(VISUAL_STYLES).nullable().optional(),
   // undefined = leave unchanged; a provided array replaces the whole list.
   contentWarningTags: z.array(z.enum(CONTENT_WARNING_TAGS)).max(CONTENT_WARNING_TAGS.length).optional(),
   safetyToolTags: z.array(z.enum(SAFETY_TOOL_TAGS)).max(SAFETY_TOOL_TAGS.length).optional(),

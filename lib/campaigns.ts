@@ -10,8 +10,10 @@ import {
   DANGER_LEVELS,
   GAMEPLAY_PILLARS,
   PLATFORM_TAGS,
+  RULES_STRICTNESS_LEVELS,
   SAFETY_TOOL_TAGS,
   SESSION_FORMATS,
+  VISUAL_STYLES,
   type Campaign,
   type CampaignContentWarningTag,
   type CampaignPlatformTag,
@@ -21,7 +23,9 @@ import {
   type CampaignToneTag,
   type DangerLevel,
   type GameplayFocusRanking,
+  type RulesStrictness,
   type SessionFormat,
+  type VisualStyle,
 } from "./types";
 
 export class CampaignError extends Error {}
@@ -161,6 +165,16 @@ function isKnownStructure(value: string): value is CampaignStructure {
   return (CAMPAIGN_STRUCTURES as readonly string[]).includes(value);
 }
 
+/** Backlog #74: same single-closed-enum validation shape as
+ * isKnownStructure above, for the two new game-style axes. */
+function isKnownRulesStrictness(value: string): value is RulesStrictness {
+  return (RULES_STRICTNESS_LEVELS as readonly string[]).includes(value);
+}
+
+function isKnownVisualStyle(value: string): value is VisualStyle {
+  return (VISUAL_STYLES as readonly string[]).includes(value);
+}
+
 /** Backlog #64: a GameplayFocusRanking is either empty (unset) or a full
  * permutation of GAMEPLAY_PILLARS -- no partial rankings, and no
  * duplicate/unrecognized pillars. Throws CampaignError on the first
@@ -280,6 +294,15 @@ export function createCampaign(input: {
    * creation time like sessionFormat above (unlike dangerLevel, which is
    * only settable via updateCampaign after creation). */
   structure?: CampaignStructure;
+  /** Backlog #74: how strictly the DM runs the rules -- see
+   * Campaign.rules_strictness' doc comment in lib/types.ts. Defaults to
+   * null (unset), settable at creation time like structure above. */
+  rulesStrictness?: RulesStrictness;
+  /** Backlog #74: theater of the mind vs. maps and tokens -- see
+   * Campaign.visual_style's doc comment in lib/types.ts. Defaults to
+   * null (unset), settable at creation time like structure/
+   * rulesStrictness above. */
+  visualStyle?: VisualStyle;
   /** Backlog #69: DM-declared content advisories -- see
    * Campaign.content_warning_tags' doc comment in lib/types.ts. Defaults
    * to an empty array. */
@@ -306,6 +329,12 @@ export function createCampaign(input: {
   }
   if (input.structure !== undefined && !isKnownStructure(input.structure)) {
     throw new CampaignError("Not a recognized campaign structure.");
+  }
+  if (input.rulesStrictness !== undefined && !isKnownRulesStrictness(input.rulesStrictness)) {
+    throw new CampaignError("Not a recognized rules-strictness level.");
+  }
+  if (input.visualStyle !== undefined && !isKnownVisualStyle(input.visualStyle)) {
+    throw new CampaignError("Not a recognized visual style.");
   }
   const trimmedStartingLevel = (input.startingLevel ?? "").trim();
   if (trimmedStartingLevel.length > MAX_STARTING_LEVEL) {
@@ -344,6 +373,8 @@ export function createCampaign(input: {
     setting_tags: settingTags as CampaignSettingTag[],
     gameplay_focus: gameplayFocus as GameplayFocusRanking,
     structure: input.structure ?? null,
+    rules_strictness: input.rulesStrictness ?? null,
+    visual_style: input.visualStyle ?? null,
     content_warning_tags: contentWarningTags as CampaignContentWarningTag[],
     safety_tool_tags: safetyToolTags as CampaignSafetyToolTag[],
     platform_tags: platformTags as CampaignPlatformTag[],
@@ -354,9 +385,9 @@ export function createCampaign(input: {
   };
   db.prepare(
     `INSERT INTO campaigns
-      (id, dm_id, title, description, system, capacity, accepting_requests, cancelled, next_session_at, recurrence, danger_level, location, new_player_friendly, session_format, starting_level, tone_tags, setting_tags, gameplay_focus, structure, content_warning_tags, safety_tool_tags, platform_tags, duplicated_from_id, spotlighted_at, created_at, updated_at)
+      (id, dm_id, title, description, system, capacity, accepting_requests, cancelled, next_session_at, recurrence, danger_level, location, new_player_friendly, session_format, starting_level, tone_tags, setting_tags, gameplay_focus, structure, rules_strictness, visual_style, content_warning_tags, safety_tool_tags, platform_tags, duplicated_from_id, spotlighted_at, created_at, updated_at)
      VALUES
-      (@id, @dm_id, @title, @description, @system, @capacity, @accepting_requests, @cancelled, @next_session_at, @recurrence, @danger_level, @location, @new_player_friendly, @session_format, @starting_level, @tone_tags, @setting_tags, @gameplay_focus, @structure, @content_warning_tags, @safety_tool_tags, @platform_tags, @duplicated_from_id, @spotlighted_at, @created_at, @updated_at)`
+      (@id, @dm_id, @title, @description, @system, @capacity, @accepting_requests, @cancelled, @next_session_at, @recurrence, @danger_level, @location, @new_player_friendly, @session_format, @starting_level, @tone_tags, @setting_tags, @gameplay_focus, @structure, @rules_strictness, @visual_style, @content_warning_tags, @safety_tool_tags, @platform_tags, @duplicated_from_id, @spotlighted_at, @created_at, @updated_at)`
   ).run({
     ...campaign,
     tone_tags: JSON.stringify(toneTags),
@@ -413,6 +444,13 @@ export function updateCampaign(
      * set it -- same three-state convention as dangerLevel/sessionFormat
      * above. */
     structure: CampaignStructure | null;
+    /** undefined = leave unchanged; null = clear; a RulesStrictness = set
+     * it -- same three-state convention as structure above. */
+    rulesStrictness: RulesStrictness | null;
+    /** undefined = leave unchanged; null = clear; a VisualStyle = set it
+     * -- same three-state convention as structure/rulesStrictness
+     * above. */
+    visualStyle: VisualStyle | null;
     /** undefined = leave unchanged, matching every other tag list here. A
      * provided array always replaces the whole list (no partial add/
      * remove), same full-replace convention as toneTags/settingTags. */
@@ -484,6 +522,20 @@ export function updateCampaign(
   ) {
     throw new CampaignError("Not a recognized campaign structure.");
   }
+  if (
+    updates.rulesStrictness !== undefined &&
+    updates.rulesStrictness !== null &&
+    !isKnownRulesStrictness(updates.rulesStrictness)
+  ) {
+    throw new CampaignError("Not a recognized rules-strictness level.");
+  }
+  if (
+    updates.visualStyle !== undefined &&
+    updates.visualStyle !== null &&
+    !isKnownVisualStyle(updates.visualStyle)
+  ) {
+    throw new CampaignError("Not a recognized visual style.");
+  }
   const nextToneTags = (updates.toneTags ?? campaign.tone_tags) as CampaignToneTag[];
   const nextSettingTags = (updates.settingTags ?? campaign.setting_tags) as CampaignSettingTag[];
   const nextGameplayFocus = (updates.gameplayFocus ?? campaign.gameplay_focus) as GameplayFocusRanking;
@@ -515,6 +567,9 @@ export function updateCampaign(
     setting_tags: nextSettingTags,
     gameplay_focus: nextGameplayFocus,
     structure: updates.structure !== undefined ? updates.structure : campaign.structure,
+    rules_strictness:
+      updates.rulesStrictness !== undefined ? updates.rulesStrictness : campaign.rules_strictness,
+    visual_style: updates.visualStyle !== undefined ? updates.visualStyle : campaign.visual_style,
     content_warning_tags: nextContentWarningTags,
     safety_tool_tags: nextSafetyToolTags,
     platform_tags: nextPlatformTags,
@@ -526,6 +581,7 @@ export function updateCampaign(
      new_player_friendly=@new_player_friendly, session_format=@session_format,
      starting_level=@starting_level, tone_tags=@tone_tags,
      setting_tags=@setting_tags, gameplay_focus=@gameplay_focus, structure=@structure,
+     rules_strictness=@rules_strictness, visual_style=@visual_style,
      content_warning_tags=@content_warning_tags, safety_tool_tags=@safety_tool_tags,
      platform_tags=@platform_tags,
      updated_at=@updated_at WHERE id=@id`
@@ -575,6 +631,10 @@ export function duplicateCampaign(id: string, dmId: string): Campaign {
     settingTags: source.setting_tags,
     gameplayFocus: source.gameplay_focus,
     structure: source.structure ?? undefined,
+    // Backlog #74: a second play-style axis, exactly as reusable "setup"
+    // as structure above -- same reasoning.
+    rulesStrictness: source.rules_strictness ?? undefined,
+    visualStyle: source.visual_style ?? undefined,
     // Backlog #69: content warnings/safety tools describe the table's
     // content policy, which is exactly the kind of reusable "setup" a
     // west-marches/one-shot DM duplicating a table wants carried over,

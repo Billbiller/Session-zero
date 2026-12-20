@@ -188,6 +188,21 @@ export interface Campaign {
    * hasn't said, same nullable-enum convention as danger_level/
    * session_format. */
   structure: CampaignStructure | null;
+  /** Backlog #74 (competitive research vs. StartPlaying.games): how
+   * strictly the DM runs the rules -- a second, independent axis from
+   * tone/setting/structure: "how strictly do you run the rules" is a
+   * genuinely different question from "what mood" or "what's
+   * emphasized" or "how does the plot unfold." Same nullable-enum
+   * convention as structure, shared verbatim with
+   * Profile.rules_strictness_preference. */
+  rules_strictness: RulesStrictness | null;
+  /** Backlog #74: whether the table narrates in the theater of the mind
+   * or uses maps and tokens -- a third, independent axis alongside
+   * rules_strictness above (one is about rules interpretation, the
+   * other about how combat/positioning is tracked at the table). Same
+   * nullable-enum convention as structure/rules_strictness, shared
+   * verbatim with Profile.visual_style_preference. */
+  visual_style: VisualStyle | null;
   /** Backlog #69 (competitive research vs. StartPlaying.games): DM-declared
    * content advisories for this table -- see CONTENT_WARNING_TAGS' own doc
    * comment below for the closed-vocabulary reasoning. Same JSON-in-TEXT-
@@ -325,6 +340,35 @@ export const CAMPAIGN_STRUCTURE_LABELS: Record<CampaignStructure, string> = {
   linear: "Linear / driven",
   sandbox: "Sandbox / open world",
   episodic: "Episodic",
+};
+
+/** Backlog #74 (competitive research vs. StartPlaying.games): StartPlaying
+ * separates mood/genre (its "Genre & Themes" browse, matching this app's
+ * own tone_tags) from a second, independent play-style axis -- rules
+ * strictness ("Rules as Written" vs. "Rule of Cool") and visual style
+ * ("Theater of the Mind" vs. maps-and-minis). Backlog #64 added setting/
+ * gameplay-focus/structure but didn't cover either of these. Same
+ * single-closed-enum, nullable, CHECK-constrained-column convention as
+ * CAMPAIGN_STRUCTURES above, reused verbatim as both a Campaign field and
+ * a matching Profile preference field. */
+export const RULES_STRICTNESS_LEVELS = ["rules-as-written", "rule-of-cool"] as const;
+
+export type RulesStrictness = (typeof RULES_STRICTNESS_LEVELS)[number];
+
+export const RULES_STRICTNESS_LABELS: Record<RulesStrictness, string> = {
+  "rules-as-written": "Rules as written",
+  "rule-of-cool": "Rule of cool",
+};
+
+/** Backlog #74: see RULES_STRICTNESS_LEVELS' own doc comment above for
+ * the shared reasoning -- this is the second of the two new axes. */
+export const VISUAL_STYLES = ["theater-of-mind", "maps-and-tokens"] as const;
+
+export type VisualStyle = (typeof VISUAL_STYLES)[number];
+
+export const VISUAL_STYLE_LABELS: Record<VisualStyle, string> = {
+  "theater-of-mind": "Theater of the mind",
+  "maps-and-tokens": "Maps and tokens",
 };
 
 /** Backlog #69 (competitive research vs. StartPlaying.games): closed
@@ -562,6 +606,14 @@ export interface Profile {
   setting_tags: CampaignSettingTag[];
   gameplay_focus_preference: GameplayFocusRanking;
   structure_preference: CampaignStructure | null;
+  /** Backlog #74: player-side preference mirroring Campaign.
+   * rules_strictness above -- same reasoning as structure_preference's
+   * own doc comment for why this is shared verbatim with the campaign
+   * side rather than a separate smaller enum. */
+  rules_strictness_preference: RulesStrictness | null;
+  /** Backlog #74: player-side preference mirroring Campaign.visual_style
+   * above. */
+  visual_style_preference: VisualStyle | null;
   /** A player's own stated lethality/difficulty comfort, reusing
    * DangerLevel verbatim -- symmetric with a campaign's own danger_level,
    * which (unlike session_format) already describes a preference just as

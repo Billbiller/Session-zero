@@ -12,8 +12,12 @@ import {
   CAMPAIGN_TONE_TAG_LABELS,
   DANGER_LEVELS,
   DANGER_LEVEL_LABELS,
+  RULES_STRICTNESS_LEVELS,
+  RULES_STRICTNESS_LABELS,
   SESSION_FORMAT_PREFERENCES,
   SESSION_FORMAT_PREFERENCE_LABELS,
+  VISUAL_STYLES,
+  VISUAL_STYLE_LABELS,
   type Campaign,
   type CampaignSettingTag,
   type CampaignStructure,
@@ -21,9 +25,11 @@ import {
   type DangerLevel,
   type GameplayPillar,
   type Profile,
+  type RulesStrictness,
   type UserStats,
   type AvailabilitySlot,
   type SessionFormatPreference,
+  type VisualStyle,
 } from "@/lib/types";
 import CharacterManager from "@/components/CharacterManager";
 import StatsPanel from "@/components/StatsPanel";
@@ -52,6 +58,8 @@ export default function ProfilePage() {
   const [toneTags, setToneTags] = useState<CampaignToneTag[]>([]);
   const [settingTags, setSettingTags] = useState<CampaignSettingTag[]>([]);
   const [structurePreference, setStructurePreference] = useState<CampaignStructure | "">("");
+  const [rulesStrictnessPreference, setRulesStrictnessPreference] = useState<RulesStrictness | "">("");
+  const [visualStylePreference, setVisualStylePreference] = useState<VisualStyle | "">("");
   const [dangerLevelPreference, setDangerLevelPreference] = useState<DangerLevel | "">("");
   const [gameplayFocusPreference, setGameplayFocusPreference] = useState<GameplayPillar[]>([]);
   const [availabilitySlots, setAvailabilitySlots] = useState<AvailabilitySlot[]>([]);
@@ -79,6 +87,8 @@ export default function ProfilePage() {
       setToneTags(data.profile.tone_tags ?? []);
       setSettingTags(data.profile.setting_tags ?? []);
       setStructurePreference(data.profile.structure_preference ?? "");
+      setRulesStrictnessPreference(data.profile.rules_strictness_preference ?? "");
+      setVisualStylePreference(data.profile.visual_style_preference ?? "");
       setDangerLevelPreference(data.profile.danger_level_preference ?? "");
       setGameplayFocusPreference(data.profile.gameplay_focus_preference ?? []);
       setAvailabilitySlots(data.availabilitySlots ?? []);
@@ -128,6 +138,8 @@ export default function ProfilePage() {
         toneTags,
         settingTags,
         structurePreference: structurePreference || null,
+        rulesStrictnessPreference: rulesStrictnessPreference || null,
+        visualStylePreference: visualStylePreference || null,
         dangerLevelPreference: dangerLevelPreference || null,
         gameplayFocusPreference,
         availabilitySlots,
@@ -276,6 +288,36 @@ export default function ProfilePage() {
               {CAMPAIGN_STRUCTURES.map((s) => (
                 <option key={s} value={s}>
                   {CAMPAIGN_STRUCTURE_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            Preferred rules strictness
+            <select
+              value={rulesStrictnessPreference}
+              onChange={(e) => setRulesStrictnessPreference(e.target.value as RulesStrictness | "")}
+              className="w-fit rounded border border-black/20 px-3 py-1.5 dark:border-white/20 dark:bg-transparent"
+            >
+              <option value="">Not set</option>
+              {RULES_STRICTNESS_LEVELS.map((s) => (
+                <option key={s} value={s}>
+                  {RULES_STRICTNESS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            Preferred visual style
+            <select
+              value={visualStylePreference}
+              onChange={(e) => setVisualStylePreference(e.target.value as VisualStyle | "")}
+              className="w-fit rounded border border-black/20 px-3 py-1.5 dark:border-white/20 dark:bg-transparent"
+            >
+              <option value="">Not set</option>
+              {VISUAL_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {VISUAL_STYLE_LABELS[s]}
                 </option>
               ))}
             </select>

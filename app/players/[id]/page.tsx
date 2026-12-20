@@ -23,6 +23,8 @@ import {
   CAMPAIGN_TONE_TAG_LABELS,
   DANGER_LEVEL_LABELS,
   GAMEPLAY_PILLAR_LABELS,
+  RULES_STRICTNESS_LABELS,
+  VISUAL_STYLE_LABELS,
   SESSION_FORMAT_PREFERENCE_LABELS,
   type RatingReview,
 } from "@/lib/types";
@@ -366,13 +368,22 @@ export default async function PlayerProfilePage({
         </div>
       )}
 
-      {(profile.structure_preference || profile.danger_level_preference) && (
+      {(profile.structure_preference ||
+        profile.rules_strictness_preference ||
+        profile.visual_style_preference ||
+        profile.danger_level_preference) && (
         <div>
           <h2 className="text-sm font-medium">Campaign preferences</h2>
           <p className="text-sm">
             {[
               profile.structure_preference
                 ? CAMPAIGN_STRUCTURE_LABELS[profile.structure_preference]
+                : null,
+              profile.rules_strictness_preference
+                ? RULES_STRICTNESS_LABELS[profile.rules_strictness_preference]
+                : null,
+              profile.visual_style_preference
+                ? VISUAL_STYLE_LABELS[profile.visual_style_preference]
                 : null,
               profile.danger_level_preference
                 ? DANGER_LEVEL_LABELS[profile.danger_level_preference]

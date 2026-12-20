@@ -101,6 +101,13 @@ CREATE TABLE IF NOT EXISTS campaigns (
   setting_tags TEXT NOT NULL DEFAULT '[]',
   gameplay_focus TEXT NOT NULL DEFAULT '[]',
   structure TEXT CHECK (structure IS NULL OR structure IN ('linear','sandbox','episodic')),
+  -- Backlog #74 (competitive research vs. StartPlaying.games): a second
+  -- play-style axis alongside structure above -- see lib/types.ts's
+  -- RULES_STRICTNESS_LEVELS/VISUAL_STYLES doc comments. Same nullable,
+  -- CHECK-constrained enum column convention as structure/danger_level/
+  -- session_format.
+  rules_strictness TEXT CHECK (rules_strictness IS NULL OR rules_strictness IN ('rules-as-written','rule-of-cool')),
+  visual_style TEXT CHECK (visual_style IS NULL OR visual_style IN ('theater-of-mind','maps-and-tokens')),
   -- Backlog #69 (competitive research vs. StartPlaying.games): DM-declared
   -- content advisories and named safety-tool frameworks, JSON-encoded --
   -- see lib/types.ts's CONTENT_WARNING_TAGS/SAFETY_TOOL_TAGS doc comments.
@@ -227,6 +234,10 @@ CREATE TABLE IF NOT EXISTS profiles (
   setting_tags TEXT NOT NULL DEFAULT '[]',
   gameplay_focus_preference TEXT NOT NULL DEFAULT '[]',
   structure_preference TEXT CHECK (structure_preference IS NULL OR structure_preference IN ('linear','sandbox','episodic')),
+  -- Backlog #74: player-side preferences mirroring campaigns.
+  -- rules_strictness/visual_style above.
+  rules_strictness_preference TEXT CHECK (rules_strictness_preference IS NULL OR rules_strictness_preference IN ('rules-as-written','rule-of-cool')),
+  visual_style_preference TEXT CHECK (visual_style_preference IS NULL OR visual_style_preference IN ('theater-of-mind','maps-and-tokens')),
   danger_level_preference TEXT CHECK (danger_level_preference IS NULL OR danger_level_preference IN ('low-lethality','moderate','high-lethality','deadly-osr')),
   updated_at TEXT
 );
@@ -972,6 +983,27 @@ if (!profileColumns.some((c) => c.name === "structure_preference")) {
 }
 if (!profileColumns.some((c) => c.name === "danger_level_preference")) {
   db.exec("ALTER TABLE profiles ADD COLUMN danger_level_preference TEXT");
+}
+
+// Lightweight migrations for databases created before the game-style axis
+// existed (backlog #74, competitive research vs. StartPlaying.games). New
+// databases already get these columns from the CREATE TABLE statements
+// above. Reuses the campaignColumns/profileColumns snapshots taken
+// above. SQLite can't add a CHECK constraint via ALTER TABLE ADD COLUMN,
+// so these are left unconstrained at the schema level for migrated
+// databases -- same caveat as structure/danger_level above; validation
+// still happens in lib/campaigns.ts/lib/profiles.ts before any write.
+if (!campaignColumns.some((c) => c.name === "rules_strictness")) {
+  db.exec("ALTER TABLE campaigns ADD COLUMN rules_strictness TEXT");
+}
+if (!campaignColumns.some((c) => c.name === "visual_style")) {
+  db.exec("ALTER TABLE campaigns ADD COLUMN visual_style TEXT");
+}
+if (!profileColumns.some((c) => c.name === "rules_strictness_preference")) {
+  db.exec("ALTER TABLE profiles ADD COLUMN rules_strictness_preference TEXT");
+}
+if (!profileColumns.some((c) => c.name === "visual_style_preference")) {
+  db.exec("ALTER TABLE profiles ADD COLUMN visual_style_preference TEXT");
 }
 
 // Lightweight migration for databases created before board reply

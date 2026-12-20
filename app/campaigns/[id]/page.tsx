@@ -20,8 +20,10 @@ import {
   DANGER_LEVEL_LABELS,
   GAMEPLAY_PILLAR_LABELS,
   PLATFORM_TAG_LABELS,
+  RULES_STRICTNESS_LABELS,
   SAFETY_TOOL_TAG_LABELS,
   SESSION_FORMAT_LABELS,
+  VISUAL_STYLE_LABELS,
   type Membership,
   type User,
 } from "@/lib/types";
@@ -195,6 +197,24 @@ export default async function CampaignDetailPage({
               &middot;{" "}
               <span className="rounded-full border border-black/20 px-2 py-0.5 text-xs dark:border-white/20">
                 {CAMPAIGN_STRUCTURE_LABELS[campaign.structure]}
+              </span>
+            </>
+          )}
+          {campaign.rules_strictness && (
+            <>
+              {" "}
+              &middot;{" "}
+              <span className="rounded-full border border-black/20 px-2 py-0.5 text-xs dark:border-white/20">
+                {RULES_STRICTNESS_LABELS[campaign.rules_strictness]}
+              </span>
+            </>
+          )}
+          {campaign.visual_style && (
+            <>
+              {" "}
+              &middot;{" "}
+              <span className="rounded-full border border-black/20 px-2 py-0.5 text-xs dark:border-white/20">
+                {VISUAL_STYLE_LABELS[campaign.visual_style]}
               </span>
             </>
           )}

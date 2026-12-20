@@ -1311,6 +1311,157 @@ describe("campaign setting tags, structure, and gameplay focus (backlog #64)", (
   });
 });
 
+describe("campaign game-style axis: rules strictness and visual style (backlog #74)", () => {
+  it("defaults rules_strictness/visual_style to null on create", () => {
+    const dm = makeDm("dm-style1@example.com");
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T",
+      description: "",
+      system: "S",
+      capacity: 4,
+    });
+    expect(campaign.rules_strictness).toBeNull();
+    expect(campaign.visual_style).toBeNull();
+  });
+
+  it("sets rules_strictness and visual_style on create", () => {
+    const dm = makeDm("dm-style2@example.com");
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T",
+      description: "",
+      system: "S",
+      capacity: 4,
+      rulesStrictness: "rule-of-cool",
+      visualStyle: "maps-and-tokens",
+    });
+    expect(campaign.rules_strictness).toBe("rule-of-cool");
+    expect(campaign.visual_style).toBe("maps-and-tokens");
+  });
+
+  it("rejects an unrecognized rules_strictness or visual_style, on create and update", () => {
+    const dm = makeDm("dm-style3@example.com");
+    expect(() =>
+      createCampaign({
+        dmId: dm.id,
+        title: "T",
+        description: "",
+        system: "S",
+        capacity: 4,
+        // @ts-expect-error deliberately invalid for this test
+        rulesStrictness: "not-a-real-level",
+      })
+    ).toThrow(CampaignError);
+    expect(() =>
+      createCampaign({
+        dmId: dm.id,
+        title: "T2",
+        description: "",
+        system: "S",
+        capacity: 4,
+        // @ts-expect-error deliberately invalid for this test
+        visualStyle: "not-a-real-style",
+      })
+    ).toThrow(CampaignError);
+
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T3",
+      description: "",
+      system: "S",
+      capacity: 4,
+    });
+    expect(() =>
+      // @ts-expect-error deliberately invalid for this test
+      updateCampaign(campaign.id, dm.id, { rulesStrictness: "not-a-real-level" })
+    ).toThrow(CampaignError);
+    expect(() =>
+      // @ts-expect-error deliberately invalid for this test
+      updateCampaign(campaign.id, dm.id, { visualStyle: "not-a-real-style" })
+    ).toThrow(CampaignError);
+  });
+
+  it("lets the DM set, change, and clear rules_strictness and visual_style via update", () => {
+    const dm = makeDm("dm-style4@example.com");
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T",
+      description: "",
+      system: "S",
+      capacity: 4,
+    });
+    const set = updateCampaign(campaign.id, dm.id, {
+      rulesStrictness: "rules-as-written",
+      visualStyle: "theater-of-mind",
+    });
+    expect(set.rules_strictness).toBe("rules-as-written");
+    expect(set.visual_style).toBe("theater-of-mind");
+
+    const changed = updateCampaign(campaign.id, dm.id, {
+      rulesStrictness: "rule-of-cool",
+      visualStyle: "maps-and-tokens",
+    });
+    expect(changed.rules_strictness).toBe("rule-of-cool");
+    expect(changed.visual_style).toBe("maps-and-tokens");
+
+    const cleared = updateCampaign(campaign.id, dm.id, {
+      rulesStrictness: null,
+      visualStyle: null,
+    });
+    expect(cleared.rules_strictness).toBeNull();
+    expect(cleared.visual_style).toBeNull();
+  });
+
+  it("persists rules_strictness and visual_style across a fresh read", () => {
+    const dm = makeDm("dm-style5@example.com");
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T",
+      description: "",
+      system: "S",
+      capacity: 4,
+      rulesStrictness: "rule-of-cool",
+      visualStyle: "theater-of-mind",
+    });
+    const fetched = getCampaign(campaign.id);
+    expect(fetched?.rules_strictness).toBe("rule-of-cool");
+    expect(fetched?.visual_style).toBe("theater-of-mind");
+  });
+
+  it("leaves rules_strictness and visual_style untouched when omitted from an update", () => {
+    const dm = makeDm("dm-style6@example.com");
+    const campaign = createCampaign({
+      dmId: dm.id,
+      title: "T",
+      description: "",
+      system: "S",
+      capacity: 4,
+      rulesStrictness: "rules-as-written",
+      visualStyle: "maps-and-tokens",
+    });
+    const updated = updateCampaign(campaign.id, dm.id, { title: "New title" });
+    expect(updated.rules_strictness).toBe("rules-as-written");
+    expect(updated.visual_style).toBe("maps-and-tokens");
+  });
+
+  it("carries rules_strictness and visual_style over on duplicateCampaign", () => {
+    const dm = makeDm("dm-style7@example.com");
+    const original = createCampaign({
+      dmId: dm.id,
+      title: "Original",
+      description: "",
+      system: "S",
+      capacity: 4,
+      rulesStrictness: "rule-of-cool",
+      visualStyle: "theater-of-mind",
+    });
+    const copy = duplicateCampaign(original.id, dm.id);
+    expect(copy.rules_strictness).toBe("rule-of-cool");
+    expect(copy.visual_style).toBe("theater-of-mind");
+  });
+});
+
 describe("admin-curated spotlight (backlog #68)", () => {
   // Same ADMIN_EMAIL set-then-restore pattern boards.test.ts uses for
   // backlog #48's moderation tests.
