@@ -12,6 +12,8 @@ import {
   CAMPAIGN_TONE_TAG_LABELS,
   DANGER_LEVELS,
   DANGER_LEVEL_LABELS,
+  DM_BADGE_TAGS,
+  DM_BADGE_TAG_LABELS,
   RULES_STRICTNESS_LEVELS,
   RULES_STRICTNESS_LABELS,
   SESSION_FORMAT_PREFERENCES,
@@ -23,6 +25,7 @@ import {
   type CampaignStructure,
   type CampaignToneTag,
   type DangerLevel,
+  type DmBadgeTag,
   type GameplayPillar,
   type Profile,
   type RulesStrictness,
@@ -57,6 +60,7 @@ export default function ProfilePage() {
   >("");
   const [toneTags, setToneTags] = useState<CampaignToneTag[]>([]);
   const [settingTags, setSettingTags] = useState<CampaignSettingTag[]>([]);
+  const [dmBadges, setDmBadges] = useState<DmBadgeTag[]>([]);
   const [structurePreference, setStructurePreference] = useState<CampaignStructure | "">("");
   const [rulesStrictnessPreference, setRulesStrictnessPreference] = useState<RulesStrictness | "">("");
   const [visualStylePreference, setVisualStylePreference] = useState<VisualStyle | "">("");
@@ -86,6 +90,7 @@ export default function ProfilePage() {
       setSessionFormatPreference(data.profile.session_format_preference ?? "");
       setToneTags(data.profile.tone_tags ?? []);
       setSettingTags(data.profile.setting_tags ?? []);
+      setDmBadges(data.profile.dm_badges ?? []);
       setStructurePreference(data.profile.structure_preference ?? "");
       setRulesStrictnessPreference(data.profile.rules_strictness_preference ?? "");
       setVisualStylePreference(data.profile.visual_style_preference ?? "");
@@ -120,6 +125,12 @@ export default function ProfilePage() {
     );
   }
 
+  function toggleDmBadge(tag: DmBadgeTag) {
+    setDmBadges((current) =>
+      current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag]
+    );
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
@@ -137,6 +148,7 @@ export default function ProfilePage() {
         sessionFormatPreference: sessionFormatPreference || null,
         toneTags,
         settingTags,
+        dmBadges,
         structurePreference: structurePreference || null,
         rulesStrictnessPreference: rulesStrictnessPreference || null,
         visualStylePreference: visualStylePreference || null,
@@ -273,6 +285,25 @@ export default function ProfilePage() {
                     onChange={() => toggleSettingTag(tag)}
                   />
                   {CAMPAIGN_SETTING_TAG_LABELS[tag]}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="flex flex-col gap-1">
+            <legend>DM badges (pick any that apply to you)</legend>
+            <p className="text-xs text-black/60 dark:text-white/60">
+              Self-declared, not verified -- a quick way to flag your style or
+              specialties to prospective players.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {DM_BADGE_TAGS.map((tag) => (
+                <label key={tag} className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={dmBadges.includes(tag)}
+                    onChange={() => toggleDmBadge(tag)}
+                  />
+                  {DM_BADGE_TAG_LABELS[tag]}
                 </label>
               ))}
             </div>

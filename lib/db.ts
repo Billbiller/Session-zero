@@ -239,6 +239,12 @@ CREATE TABLE IF NOT EXISTS profiles (
   rules_strictness_preference TEXT CHECK (rules_strictness_preference IS NULL OR rules_strictness_preference IN ('rules-as-written','rule-of-cool')),
   visual_style_preference TEXT CHECK (visual_style_preference IS NULL OR visual_style_preference IN ('theater-of-mind','maps-and-tokens')),
   danger_level_preference TEXT CHECK (danger_level_preference IS NULL OR danger_level_preference IN ('low-lethality','moderate','high-lethality','deadly-osr')),
+  -- Backlog #75 (competitive research vs. StartPlaying.games): a small,
+  -- curated, self-declared set of DM credential/specialty badges -- see
+  -- lib/types.ts's DM_BADGE_TAGS/Profile.dm_badges doc comments. Same
+  -- JSON-in-TEXT-column/parse-on-read shape as tone_tags/setting_tags
+  -- above.
+  dm_badges TEXT NOT NULL DEFAULT '[]',
   updated_at TEXT
 );
 
@@ -770,12 +776,39 @@ CREATE INDEX IF NOT EXISTS idx_session_log_attendance_entry ON session_log_atten
 CREATE INDEX IF NOT EXISTS idx_session_log_attendance_user ON session_log_attendance(user_id);
 `);
 
+// Operational fix (found and fixed 2026-12-20, nightly scheduled build,
+// alongside backlog #75): every migration guard below follows the same
+// "snapshot PRAGMA table_info once, then conditionally ALTER TABLE" shape
+// -- safe for a single process, but Next's own "Collecting page data
+// using N workers" build step imports this module concurrently from
+// several worker processes sharing the same fresh database file. Each
+// worker takes its own "not yet migrated" snapshot before any of them has
+// run their ALTER TABLE, then they race to add the same column -- SQLite
+// correctly rejects every writer after the first with "duplicate column
+// name", which previously crashed the whole build/test run (confirmed via
+// a clean-HEAD side-by-side test on 2026-12-20: this reproduces on main
+// as of backlog #74, unrelated to any single feature). The column still
+// ends up added exactly once either way, so the right fix is to treat
+// that specific failure as a no-op rather than restructure every
+// migration guard's locking. See ensureSeedAccountId's own matching fix
+// below for the same race on the seed-account row.
+function safeAddColumn(sql: string): void {
+  try {
+    db.exec(sql);
+  } catch (err) {
+    if (err instanceof Error && /duplicate column name/i.test(err.message)) {
+      return;
+    }
+    throw err;
+  }
+}
+
 // Lightweight migration for databases created before password_hash existed
 // (placeholder-auth era). New databases already get the column from the
 // CREATE TABLE above, so this is a no-op for them.
 const userColumns = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
 if (!userColumns.some((c) => c.name === "password_hash")) {
-  db.exec("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
+  safeAddColumn("ALTER TABLE users ADD COLUMN password_hash TEXT NOT NULL DEFAULT ''");
 }
 
 // Lightweight migration for databases created before site-admin support
@@ -784,7 +817,7 @@ if (!userColumns.some((c) => c.name === "password_hash")) {
 // above (captured before any ALTER TABLE on this table ran, so it
 // correctly never contains this column either).
 if (!userColumns.some((c) => c.name === "is_admin")) {
-  db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
+  safeAddColumn("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
 }
 
 // Lightweight migrations for databases created before character legacies
@@ -796,25 +829,25 @@ if (!userColumns.some((c) => c.name === "is_admin")) {
 // lib/characters.ts and lib/campaigns.ts before any write.
 const characterColumns = db.prepare("PRAGMA table_info(characters)").all() as { name: string }[];
 if (!characterColumns.some((c) => c.name === "status")) {
-  db.exec("ALTER TABLE characters ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+  safeAddColumn("ALTER TABLE characters ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
 }
 if (!characterColumns.some((c) => c.name === "epilogue")) {
-  db.exec("ALTER TABLE characters ADD COLUMN epilogue TEXT NOT NULL DEFAULT ''");
+  safeAddColumn("ALTER TABLE characters ADD COLUMN epilogue TEXT NOT NULL DEFAULT ''");
 }
 const campaignColumns = db.prepare("PRAGMA table_info(campaigns)").all() as { name: string }[];
 if (!campaignColumns.some((c) => c.name === "danger_level")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN danger_level TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN danger_level TEXT");
 }
 
 // Lightweight migration for databases created before coarse location fields
 // existed (backlog #22). New databases already get these from the CREATE
 // TABLE statements above.
 if (!campaignColumns.some((c) => c.name === "location")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN location TEXT NOT NULL DEFAULT ''");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN location TEXT NOT NULL DEFAULT ''");
 }
 const profileColumns = db.prepare("PRAGMA table_info(profiles)").all() as { name: string }[];
 if (!profileColumns.some((c) => c.name === "location")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN location TEXT NOT NULL DEFAULT ''");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN location TEXT NOT NULL DEFAULT ''");
 }
 
 // Lightweight migration for databases created before character portrait
@@ -824,7 +857,7 @@ if (!profileColumns.some((c) => c.name === "location")) {
 // characterColumns snapshot taken above (captured before any ALTER TABLE
 // in this file runs, so it correctly never contains this column either).
 if (!characterColumns.some((c) => c.name === "portrait_data_url")) {
-  db.exec("ALTER TABLE characters ADD COLUMN portrait_data_url TEXT");
+  safeAddColumn("ALTER TABLE characters ADD COLUMN portrait_data_url TEXT");
 }
 
 // Lightweight migrations for databases created before the phase-2 sub
@@ -834,7 +867,7 @@ if (!characterColumns.some((c) => c.name === "portrait_data_url")) {
 // placement is confirmed and cleared by an explicit "end sub" action --
 // this app has no session-duration tracking to clear it automatically.
 if (!characterColumns.some((c) => c.name === "temp_pilot_user_id")) {
-  db.exec("ALTER TABLE characters ADD COLUMN temp_pilot_user_id TEXT");
+  safeAddColumn("ALTER TABLE characters ADD COLUMN temp_pilot_user_id TEXT");
 }
 
 // Lightweight migration for databases created before the 5e character
@@ -844,11 +877,11 @@ if (!characterColumns.some((c) => c.name === "temp_pilot_user_id")) {
 // parse-on-read convention this reuses (matching campaigns.tone_tags/
 // ratings.tags's own established pattern).
 if (!characterColumns.some((c) => c.name === "sheet_5e")) {
-  db.exec("ALTER TABLE characters ADD COLUMN sheet_5e TEXT");
+  safeAddColumn("ALTER TABLE characters ADD COLUMN sheet_5e TEXT");
 }
 const subRequestColumns = db.prepare("PRAGMA table_info(sub_requests)").all() as { name: string }[];
 if (!subRequestColumns.some((c) => c.name === "character_id")) {
-  db.exec("ALTER TABLE sub_requests ADD COLUMN character_id TEXT");
+  safeAddColumn("ALTER TABLE sub_requests ADD COLUMN character_id TEXT");
 }
 
 // Lightweight migration for databases created before direct messaging
@@ -856,17 +889,17 @@ if (!subRequestColumns.some((c) => c.name === "character_id")) {
 // CREATE TABLE statement above.
 const notificationColumns = db.prepare("PRAGMA table_info(notifications)").all() as { name: string }[];
 if (!notificationColumns.some((c) => c.name === "related_user_id")) {
-  db.exec("ALTER TABLE notifications ADD COLUMN related_user_id TEXT");
+  safeAddColumn("ALTER TABLE notifications ADD COLUMN related_user_id TEXT");
 }
 
 // Lightweight migrations for databases created before new-player
 // onboarding existed (backlog #40). New databases already get these
 // columns from the CREATE TABLE statements above.
 if (!campaignColumns.some((c) => c.name === "new_player_friendly")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN new_player_friendly INTEGER NOT NULL DEFAULT 0");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN new_player_friendly INTEGER NOT NULL DEFAULT 0");
 }
 if (!profileColumns.some((c) => c.name === "new_to_tabletop")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN new_to_tabletop INTEGER NOT NULL DEFAULT 0");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN new_to_tabletop INTEGER NOT NULL DEFAULT 0");
 }
 
 // Lightweight migrations for databases created before structural
@@ -877,10 +910,10 @@ if (!profileColumns.some((c) => c.name === "new_to_tabletop")) {
 // databases -- same caveat as danger_level above; validation still
 // happens in lib/campaigns.ts/lib/profiles.ts before any write.
 if (!campaignColumns.some((c) => c.name === "session_format")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN session_format TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN session_format TEXT");
 }
 if (!profileColumns.some((c) => c.name === "session_format_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN session_format_preference TEXT");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN session_format_preference TEXT");
 }
 
 // Lightweight migrations for databases created before sub requests carried
@@ -889,10 +922,10 @@ if (!profileColumns.some((c) => c.name === "session_format_preference")) {
 // subRequestColumns snapshot taken above (captured before any ALTER TABLE
 // on this table ran, so it correctly never contains these columns either).
 if (!subRequestColumns.some((c) => c.name === "needed_at")) {
-  db.exec("ALTER TABLE sub_requests ADD COLUMN needed_at TEXT");
+  safeAddColumn("ALTER TABLE sub_requests ADD COLUMN needed_at TEXT");
 }
 if (!subRequestColumns.some((c) => c.name === "location")) {
-  db.exec("ALTER TABLE sub_requests ADD COLUMN location TEXT");
+  safeAddColumn("ALTER TABLE sub_requests ADD COLUMN location TEXT");
 }
 
 // Lightweight migrations for databases created before campaigns carried a
@@ -901,10 +934,10 @@ if (!subRequestColumns.some((c) => c.name === "location")) {
 // campaignColumns snapshot taken above (captured before any ALTER TABLE on
 // this table ran, so it correctly never contains these columns either).
 if (!campaignColumns.some((c) => c.name === "starting_level")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN starting_level TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN starting_level TEXT");
 }
 if (!campaignColumns.some((c) => c.name === "tone_tags")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN tone_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN tone_tags TEXT NOT NULL DEFAULT '[]'");
 }
 
 // Lightweight migrations for databases created before the two-sided
@@ -920,13 +953,13 @@ if (!campaignColumns.some((c) => c.name === "tone_tags")) {
 // above; validation still happens in lib/campaigns.ts/lib/profiles.ts
 // before any write.
 if (!campaignColumns.some((c) => c.name === "setting_tags")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN setting_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN setting_tags TEXT NOT NULL DEFAULT '[]'");
 }
 if (!campaignColumns.some((c) => c.name === "gameplay_focus")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN gameplay_focus TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN gameplay_focus TEXT NOT NULL DEFAULT '[]'");
 }
 if (!campaignColumns.some((c) => c.name === "structure")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN structure TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN structure TEXT");
 }
 
 // Lightweight migration for databases created before campaign-duplication
@@ -938,51 +971,51 @@ if (!campaignColumns.some((c) => c.name === "structure")) {
 // above -- SQLite's ALTER TABLE ADD COLUMN doesn't support adding a new FK
 // constraint on an existing table.
 if (!campaignColumns.some((c) => c.name === "duplicated_from_id")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN duplicated_from_id TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN duplicated_from_id TEXT");
 }
 // Backlog #68: admin-curated home-page spotlight. New databases already
 // get this column from the CREATE TABLE statement above; reuses the same
 // campaignColumns snapshot.
 if (!campaignColumns.some((c) => c.name === "spotlighted_at")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN spotlighted_at TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN spotlighted_at TEXT");
 }
 // Backlog #69: DM-declared content warnings and safety-tool frameworks.
 // New databases already get these columns from the CREATE TABLE statement
 // above; reuses the same campaignColumns snapshot.
 if (!campaignColumns.some((c) => c.name === "content_warning_tags")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN content_warning_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN content_warning_tags TEXT NOT NULL DEFAULT '[]'");
 }
 if (!campaignColumns.some((c) => c.name === "safety_tool_tags")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN safety_tool_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN safety_tool_tags TEXT NOT NULL DEFAULT '[]'");
 }
 // Backlog #70 (competitive research vs. StartPlaying.games): optional
 // weekly/biweekly cadence paired with next_session_at. New databases
 // already get this column from the CREATE TABLE statement above; reuses
 // the same campaignColumns snapshot.
 if (!campaignColumns.some((c) => c.name === "recurrence")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN recurrence TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN recurrence TEXT");
 }
 // Backlog #72 (competitive research vs. StartPlaying.games): which
 // platforms/tools a table uses. New databases already get this column
 // from the CREATE TABLE statement above; reuses the same campaignColumns
 // snapshot taken before any ALTER TABLE on this table ran.
 if (!campaignColumns.some((c) => c.name === "platform_tags")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN platform_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN platform_tags TEXT NOT NULL DEFAULT '[]'");
 }
 if (!profileColumns.some((c) => c.name === "tone_tags")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN tone_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN tone_tags TEXT NOT NULL DEFAULT '[]'");
 }
 if (!profileColumns.some((c) => c.name === "setting_tags")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN setting_tags TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN setting_tags TEXT NOT NULL DEFAULT '[]'");
 }
 if (!profileColumns.some((c) => c.name === "gameplay_focus_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN gameplay_focus_preference TEXT NOT NULL DEFAULT '[]'");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN gameplay_focus_preference TEXT NOT NULL DEFAULT '[]'");
 }
 if (!profileColumns.some((c) => c.name === "structure_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN structure_preference TEXT");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN structure_preference TEXT");
 }
 if (!profileColumns.some((c) => c.name === "danger_level_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN danger_level_preference TEXT");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN danger_level_preference TEXT");
 }
 
 // Lightweight migrations for databases created before the game-style axis
@@ -994,16 +1027,25 @@ if (!profileColumns.some((c) => c.name === "danger_level_preference")) {
 // databases -- same caveat as structure/danger_level above; validation
 // still happens in lib/campaigns.ts/lib/profiles.ts before any write.
 if (!campaignColumns.some((c) => c.name === "rules_strictness")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN rules_strictness TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN rules_strictness TEXT");
 }
 if (!campaignColumns.some((c) => c.name === "visual_style")) {
-  db.exec("ALTER TABLE campaigns ADD COLUMN visual_style TEXT");
+  safeAddColumn("ALTER TABLE campaigns ADD COLUMN visual_style TEXT");
 }
 if (!profileColumns.some((c) => c.name === "rules_strictness_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN rules_strictness_preference TEXT");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN rules_strictness_preference TEXT");
 }
 if (!profileColumns.some((c) => c.name === "visual_style_preference")) {
-  db.exec("ALTER TABLE profiles ADD COLUMN visual_style_preference TEXT");
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN visual_style_preference TEXT");
+}
+
+// Lightweight migration for databases created before DM credential/
+// specialty badges existed (backlog #75, competitive research vs.
+// StartPlaying.games). New databases already get this column from the
+// CREATE TABLE statement above. Reuses the profileColumns snapshot
+// taken above.
+if (!profileColumns.some((c) => c.name === "dm_badges")) {
+  safeAddColumn("ALTER TABLE profiles ADD COLUMN dm_badges TEXT NOT NULL DEFAULT '[]'");
 }
 
 // Lightweight migration for databases created before board reply
@@ -1015,7 +1057,7 @@ if (!profileColumns.some((c) => c.name === "visual_style_preference")) {
 // related_user_id was migrated above -- SQLite's ALTER TABLE ADD COLUMN
 // doesn't support adding a new FK constraint on an existing table.
 if (!notificationColumns.some((c) => c.name === "related_thread_id")) {
-  db.exec("ALTER TABLE notifications ADD COLUMN related_thread_id TEXT");
+  safeAddColumn("ALTER TABLE notifications ADD COLUMN related_thread_id TEXT");
 }
 
 // Lightweight migration for databases created before written free-text
@@ -1024,7 +1066,7 @@ if (!notificationColumns.some((c) => c.name === "related_thread_id")) {
 // CREATE TABLE statement above.
 const ratingColumns = db.prepare("PRAGMA table_info(ratings)").all() as { name: string }[];
 if (!ratingColumns.some((c) => c.name === "comment")) {
-  db.exec("ALTER TABLE ratings ADD COLUMN comment TEXT NOT NULL DEFAULT ''");
+  safeAddColumn("ALTER TABLE ratings ADD COLUMN comment TEXT NOT NULL DEFAULT ''");
 }
 
 // Backlog #58 (owner-requested): seed a handful of starter threads on
@@ -1060,8 +1102,16 @@ function ensureSeedAccountId(): string {
   if (existing) return existing.id;
 
   const id = uuidv4();
+  // Operational fix (2026-12-20, alongside backlog #75 -- see
+  // safeAddColumn's own doc comment above for the full concurrency
+  // story): under concurrent worker initialization, another process can
+  // win the race and insert this same seed account between our SELECT
+  // above and this INSERT, which a plain INSERT would surface as a
+  // UNIQUE-constraint crash. INSERT OR IGNORE makes that race harmless --
+  // whichever process gets there first wins, and every loser's insert is
+  // silently skipped rather than erroring.
   db.prepare(
-    `INSERT INTO users (id, display_name, email, password_hash, is_admin, created_at)
+    `INSERT OR IGNORE INTO users (id, display_name, email, password_hash, is_admin, created_at)
      VALUES (?, ?, ?, ?, 0, ?)`
   ).run(
     id,
@@ -1070,7 +1120,13 @@ function ensureSeedAccountId(): string {
     bcrypt.hashSync(uuidv4() + uuidv4(), 10),
     new Date().toISOString()
   );
-  return id;
+  // Re-select rather than trusting the id minted above: if another
+  // process won the race, our own insert was a no-op and the real seed
+  // account has a different id.
+  const row = db.prepare("SELECT id FROM users WHERE email = ?").get(SEED_ACCOUNT_EMAIL) as
+    | { id: string }
+    | undefined;
+  return row!.id;
 }
 
 // One starter thread's worth of seed content per curated board topic

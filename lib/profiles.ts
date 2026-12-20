@@ -5,6 +5,7 @@ import {
   CAMPAIGN_STRUCTURES,
   CAMPAIGN_TONE_TAGS,
   DANGER_LEVELS,
+  DM_BADGE_TAGS,
   GAMEPLAY_PILLARS,
   RULES_STRICTNESS_LEVELS,
   SESSION_FORMAT_PREFERENCES,
@@ -14,6 +15,7 @@ import {
   type CampaignStructure,
   type CampaignToneTag,
   type DangerLevel,
+  type DmBadgeTag,
   type GameplayFocusRanking,
   type Profile,
   type RulesStrictness,
@@ -32,6 +34,12 @@ const MAX_LOCATION = 200;
 // the player-preference side of the same vocabularies.
 const MAX_TONE_TAGS = 5;
 const MAX_SETTING_TAGS = 3;
+// Backlog #75: unlike MAX_TONE_TAGS/MAX_SETTING_TAGS (a "force a real
+// choice" cap), a DM can genuinely carry every one of these badges at
+// once -- same "cap at the vocabulary's own full length" reasoning as
+// lib/campaigns.ts's MAX_PLATFORM_TAGS/MAX_CONTENT_WARNING_TAGS/
+// MAX_SAFETY_TOOL_TAGS.
+const MAX_DM_BADGES = DM_BADGE_TAGS.length;
 
 function isKnownSessionFormatPreference(value: string): value is SessionFormatPreference {
   return (SESSION_FORMAT_PREFERENCES as readonly string[]).includes(value);
@@ -66,6 +74,10 @@ function isKnownVisualStyle(value: string): value is VisualStyle {
   return (VISUAL_STYLES as readonly string[]).includes(value);
 }
 
+function isKnownDmBadge(value: string): value is DmBadgeTag {
+  return (DM_BADGE_TAGS as readonly string[]).includes(value);
+}
+
 function isKnownDangerLevel(value: string): value is DangerLevel {
   return (DANGER_LEVELS as readonly string[]).includes(value);
 }
@@ -88,6 +100,21 @@ function validateSettingTags(tags: string[]): void {
   for (const tag of tags) {
     if (!isKnownSettingTag(tag)) {
       throw new ProfileError(`"${tag}" isn't a valid setting tag.`);
+    }
+  }
+}
+
+/** Backlog #75: same "cap at the vocabulary's own full length, reject
+ * unknown" shape as validatePlatformTags/validateContentWarningTags/
+ * validateSafetyToolTags in lib/campaigns.ts -- not a "pick a few
+ * favorites" cap like validateToneTags/validateSettingTags above. */
+function validateDmBadges(tags: string[]): void {
+  if (tags.length > MAX_DM_BADGES) {
+    throw new ProfileError(`You can select at most ${MAX_DM_BADGES} DM badges.`);
+  }
+  for (const tag of tags) {
+    if (!isKnownDmBadge(tag)) {
+      throw new ProfileError(`"${tag}" isn't a valid DM badge.`);
     }
   }
 }
@@ -130,6 +157,7 @@ function defaultProfile(userId: string): Profile {
     rules_strictness_preference: null,
     visual_style_preference: null,
     danger_level_preference: null,
+    dm_badges: [],
     updated_at: null,
   };
 }
@@ -138,10 +166,11 @@ function defaultProfile(userId: string): Profile {
  * are parsed -- mirrors lib/campaigns.ts's CampaignRow/rowToCampaign
  * convention for tone_tags/setting_tags/gameplay_focus. */
 interface ProfileRow
-  extends Omit<Profile, "tone_tags" | "setting_tags" | "gameplay_focus_preference"> {
+  extends Omit<Profile, "tone_tags" | "setting_tags" | "gameplay_focus_preference" | "dm_badges"> {
   tone_tags: string;
   setting_tags: string;
   gameplay_focus_preference: string;
+  dm_badges: string;
 }
 
 function parseJsonArrayColumn(value: string): string[] {
@@ -161,6 +190,7 @@ function rowToProfile(row: ProfileRow): Profile {
     gameplay_focus_preference: parseJsonArrayColumn(
       row.gameplay_focus_preference
     ) as GameplayFocusRanking,
+    dm_badges: parseJsonArrayColumn(row.dm_badges) as Profile["dm_badges"],
   };
 }
 
@@ -208,6 +238,10 @@ export function upsertProfile(
      * rulesStrictnessPreference above. */
     visualStylePreference?: VisualStyle | null;
     dangerLevelPreference?: DangerLevel | null;
+    /** Backlog #75: undefined = leave unchanged. A provided array always
+     * replaces the whole list, same full-replace convention as
+     * toneTags/settingTags/platformTags. */
+    dmBadges?: string[];
   }
 ): Profile {
   const current = getProfile(userId);
@@ -238,6 +272,9 @@ export function upsertProfile(
   }
   if (input.gameplayFocusPreference !== undefined) {
     validateGameplayFocus(input.gameplayFocusPreference);
+  }
+  if (input.dmBadges !== undefined) {
+    validateDmBadges(input.dmBadges);
   }
   if (
     input.structurePreference !== undefined &&
@@ -271,6 +308,7 @@ export function upsertProfile(
   const settingTags = (input.settingTags ?? current.setting_tags) as CampaignSettingTag[];
   const gameplayFocusPreference = (input.gameplayFocusPreference ??
     current.gameplay_focus_preference) as GameplayFocusRanking;
+  const dmBadges = (input.dmBadges ?? current.dm_badges) as DmBadgeTag[];
   const structurePreference =
     input.structurePreference !== undefined
       ? input.structurePreference
@@ -307,8 +345,8 @@ export function upsertProfile(
 
   const updated_at = new Date().toISOString();
   db.prepare(
-    `INSERT INTO profiles (user_id, bio, preferred_systems, availability, location, new_to_tabletop, session_format_preference, tone_tags, setting_tags, gameplay_focus_preference, structure_preference, rules_strictness_preference, visual_style_preference, danger_level_preference, updated_at)
-     VALUES (@user_id, @bio, @preferred_systems, @availability, @location, @new_to_tabletop, @session_format_preference, @tone_tags, @setting_tags, @gameplay_focus_preference, @structure_preference, @rules_strictness_preference, @visual_style_preference, @danger_level_preference, @updated_at)
+    `INSERT INTO profiles (user_id, bio, preferred_systems, availability, location, new_to_tabletop, session_format_preference, tone_tags, setting_tags, gameplay_focus_preference, structure_preference, rules_strictness_preference, visual_style_preference, danger_level_preference, dm_badges, updated_at)
+     VALUES (@user_id, @bio, @preferred_systems, @availability, @location, @new_to_tabletop, @session_format_preference, @tone_tags, @setting_tags, @gameplay_focus_preference, @structure_preference, @rules_strictness_preference, @visual_style_preference, @danger_level_preference, @dm_badges, @updated_at)
      ON CONFLICT (user_id) DO UPDATE SET
        bio = excluded.bio,
        preferred_systems = excluded.preferred_systems,
@@ -323,6 +361,7 @@ export function upsertProfile(
        rules_strictness_preference = excluded.rules_strictness_preference,
        visual_style_preference = excluded.visual_style_preference,
        danger_level_preference = excluded.danger_level_preference,
+       dm_badges = excluded.dm_badges,
        updated_at = excluded.updated_at`
   ).run({
     user_id: userId,
@@ -339,6 +378,7 @@ export function upsertProfile(
     rules_strictness_preference: rulesStrictnessPreference,
     visual_style_preference: visualStylePreference,
     danger_level_preference: dangerLevelPreference,
+    dm_badges: JSON.stringify(dmBadges),
     updated_at,
   });
   return getProfile(userId);

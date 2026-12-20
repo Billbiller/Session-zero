@@ -13,6 +13,7 @@ import {
   CAMPAIGN_STRUCTURES,
   CAMPAIGN_TONE_TAGS,
   DANGER_LEVELS,
+  DM_BADGE_TAGS,
   GAMEPLAY_PILLARS,
   RULES_STRICTNESS_LEVELS,
   SESSION_FORMAT_PREFERENCES,
@@ -61,6 +62,12 @@ const bodySchema = z.object({
   rulesStrictnessPreference: z.enum(RULES_STRICTNESS_LEVELS).nullable().optional(),
   visualStylePreference: z.enum(VISUAL_STYLES).nullable().optional(),
   dangerLevelPreference: z.enum(DANGER_LEVELS).nullable().optional(),
+  // Backlog #75 (competitive research vs. StartPlaying.games): a small,
+  // curated, self-declared set of DM credential/specialty badges -- full-
+  // replace list, capped at the vocabulary's own full length (a DM can
+  // carry every badge at once), mirroring platformTags' own schema shape
+  // in app/api/campaigns/route.ts.
+  dmBadges: z.array(z.enum(DM_BADGE_TAGS)).max(DM_BADGE_TAGS.length).optional(),
   // Full-replace list of weekly availability cells (backlog #27 phase 1;
   // hour granularity added by backlog #57). Omitted entirely leaves the
   // stored grid untouched; an empty array clears it, same partial-update

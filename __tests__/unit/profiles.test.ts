@@ -9,6 +9,7 @@ import {
   myCampaigns,
   ProfileError,
 } from "@/lib/profiles";
+import { DM_BADGE_TAGS } from "@/lib/types";
 
 describe("profiles", () => {
   it("returns an empty default profile for a brand-new user with no saved row", () => {
@@ -388,5 +389,62 @@ describe("profiles", () => {
     });
     const reread = getProfile(user.id);
     expect(reread).toEqual(saved);
+  });
+
+  // Backlog #75 (competitive research vs. StartPlaying.games): dm_badges
+  // -- same test shape as the campaign-side platform_tags/content-warning/
+  // safety-tool tag tests in campaigns.test.ts (a "cap at the vocabulary's
+  // own full length" field, not a "pick a few favorites" one like
+  // tone_tags/setting_tags above).
+  describe("dm_badges (backlog #75)", () => {
+    it("defaults dm_badges to an empty array for a brand-new profile", () => {
+      const user = signUp("Badge Default", "profile10-badge-default@example.com", "testpassword123");
+      const profile = getProfile(user.id);
+      expect(profile.dm_badges).toEqual([]);
+    });
+
+    it("rejects an unrecognized dm_badges value", () => {
+      const user = signUp("Badge Reject", "profile10-badge-reject@example.com", "testpassword123");
+      expect(() =>
+        // @ts-expect-error deliberately invalid for this test
+        upsertProfile(user.id, { dmBadges: ["not-a-real-badge"] })
+      ).toThrow(ProfileError);
+    });
+
+    it("accepts the entire DM_BADGE_TAGS vocabulary at once", () => {
+      const user = signUp("Badge Full", "profile10-badge-full@example.com", "testpassword123");
+      const set = upsertProfile(user.id, { dmBadges: [...DM_BADGE_TAGS] });
+      expect(set.dm_badges).toEqual([...DM_BADGE_TAGS]);
+    });
+
+    it("lets dm_badges be set, changed, and cleared via update", () => {
+      const user = signUp("Badge Enum", "profile10-badge-enum@example.com", "testpassword123");
+      const set = upsertProfile(user.id, { dmBadges: ["new-gm-friendly"] });
+      expect(set.dm_badges).toEqual(["new-gm-friendly"]);
+
+      const changed = upsertProfile(user.id, {
+        dmBadges: ["published-adventure-writer", "one-shot-specialist"],
+      });
+      expect(changed.dm_badges).toEqual(["published-adventure-writer", "one-shot-specialist"]);
+
+      const cleared = upsertProfile(user.id, { dmBadges: [] });
+      expect(cleared.dm_badges).toEqual([]);
+    });
+
+    it("leaves dm_badges untouched when omitted from an update", () => {
+      const user = signUp("Badge Untouched", "profile10-badge-untouched@example.com", "testpassword123");
+      upsertProfile(user.id, { dmBadges: ["streams-or-records-sessions"] });
+      const updated = upsertProfile(user.id, { bio: "New bio" });
+      expect(updated.dm_badges).toEqual(["streams-or-records-sessions"]);
+    });
+
+    it("round-trips dm_badges through a fresh read", () => {
+      const user = signUp("Badge Roundtrip", "profile10-badge-roundtrip@example.com", "testpassword123");
+      const saved = upsertProfile(user.id, {
+        dmBadges: ["west-marches-style", "new-gm-friendly"],
+      });
+      const reread = getProfile(user.id);
+      expect(reread).toEqual(saved);
+    });
   });
 });

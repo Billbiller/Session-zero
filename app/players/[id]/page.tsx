@@ -22,6 +22,7 @@ import {
   CAMPAIGN_STRUCTURE_LABELS,
   CAMPAIGN_TONE_TAG_LABELS,
   DANGER_LEVEL_LABELS,
+  DM_BADGE_TAG_LABELS,
   GAMEPLAY_PILLAR_LABELS,
   RULES_STRICTNESS_LABELS,
   VISUAL_STYLE_LABELS,
@@ -240,6 +241,28 @@ export default async function PlayerProfilePage({
         {attendanceLine(attendanceStats)}
         {dmResponsivenessLine(dmResponsiveness)}
       </div>
+
+      {/* Backlog #75 (competitive research vs. StartPlaying.games): a
+       * small, curated, self-declared set of DM credential/specialty
+       * badges -- fully public, same as the rest of this page besides
+       * location. Self-declared and unverified, same as new_to_tabletop
+       * above; renders nothing at all when empty rather than an empty
+       * "DM badges" heading. */}
+      {profile.dm_badges.length > 0 && (
+        <div>
+          <h2 className="text-sm font-medium">DM badges</h2>
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {profile.dm_badges.map((tag) => (
+              <li
+                key={tag}
+                className="rounded-full border border-black/10 px-2 py-0.5 text-xs dark:border-white/10"
+              >
+                {DM_BADGE_TAG_LABELS[tag]}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <StatsPanel stats={stats} />
 

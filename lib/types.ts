@@ -433,6 +433,35 @@ export const SAFETY_TOOL_TAG_LABELS: Record<CampaignSafetyToolTag, string> = {
   "consent-checklist": "Consent checklist",
 };
 
+/** Backlog #75 (competitive research vs. StartPlaying.games): a small,
+ * curated, self-declared (not verified, not rated by others) set of
+ * DM credential/specialty badges a user can add to their own profile --
+ * distinct from CONTENT_WARNING_TAGS/SAFETY_TOOL_TAGS above, which
+ * describe a specific campaign, not a person. Same curated-multi-select
+ * shape as those two (a DM can genuinely carry more than one badge at
+ * once, e.g. a published-adventure author who also streams their
+ * games), kept deliberately to professional/style self-description
+ * rather than the identity-badge territory backlog #75's own text
+ * explicitly declines to take a position on. See Profile.dm_badges'
+ * own doc comment below. */
+export const DM_BADGE_TAGS = [
+  "published-adventure-writer",
+  "new-gm-friendly",
+  "streams-or-records-sessions",
+  "one-shot-specialist",
+  "west-marches-style",
+] as const;
+
+export type DmBadgeTag = (typeof DM_BADGE_TAGS)[number];
+
+export const DM_BADGE_TAG_LABELS: Record<DmBadgeTag, string> = {
+  "published-adventure-writer": "Published adventure writer",
+  "new-gm-friendly": "New-GM friendly",
+  "streams-or-records-sessions": "Streams/records sessions",
+  "one-shot-specialist": "One-shot specialist",
+  "west-marches-style": "West Marches / rotating-cast style",
+};
+
 export type MembershipStatus = "pending" | "approved" | "declined" | "left";
 
 export interface Membership {
@@ -619,6 +648,15 @@ export interface Profile {
    * which (unlike session_format) already describes a preference just as
    * naturally as it describes a table, so no separate enum is needed. */
   danger_level_preference: DangerLevel | null;
+  /** Backlog #75 (competitive research vs. StartPlaying.games): a small,
+   * curated, self-declared set of DM credential/specialty badges -- see
+   * DM_BADGE_TAGS' own doc comment above for the full framing. Unlike
+   * every other field on this interface, this isn't a *preference* --
+   * it describes the user themself (as a DM), the same way
+   * new_to_tabletop above describes the user themself (as a player), so
+   * it's shown and editable regardless of whether the profile belongs
+   * to someone who currently runs any games. */
+  dm_badges: DmBadgeTag[];
   updated_at: string | null;
 }
 
